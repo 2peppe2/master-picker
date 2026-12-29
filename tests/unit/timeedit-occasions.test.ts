@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTimeEditSemesterIcsUrl,
+  getTimeEditSemesterRange,
   parseTimeEditCourseOccasions,
   selectOccasionsForSemester,
 } from "@/lib/timeEdit";
@@ -138,5 +139,26 @@ describe("TimeEdit course occasions", () => {
         year: 2026,
       }),
     ).toContain("p=20260831.x%2C20270117.x");
+  });
+});
+
+
+describe("TimeEdit calendar year boundaries", () => {
+  it.each([
+    [2026, "20260119", "20260607"],
+    [2027, "20270118", "20270606"],
+    [2028, "20280117", "20280604"],
+  ])("includes the full spring term in %i", (year, start, end) => {
+    expect(getTimeEditSemesterRange({ semester: "VT", year })).toEqual({ start, end });
+  });
+
+  it("moves autumn teaching periods with the calendar", () => {
+    expect(getTimeEditSemesterRange({ semester: "HT", year: 2027 })).toEqual({
+      start: "20270830", end: "20280116",
+    });
+    expect(selectOccasionsForSemester([
+      { objectId: "first", start: "20270830", end: "20271031" },
+      { objectId: "second", start: "20271101", end: "20280116" },
+    ], { semester: "HT", year: 2027 }, [2])).toEqual(["second"]);
   });
 });
