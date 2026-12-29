@@ -20,7 +20,7 @@ const OverviewDetailRow: FC<OverviewDetailRowProps> = ({
     className={cn(
       "grid grid-cols-1 gap-1 py-2.5 text-sm",
       "min-[360px]:grid-cols-[7rem_minmax(0,1fr)]",
-      "min-[360px]:gap-3",
+      "min-[360px]:gap-5",
     )}
   >
     <div className="text-muted-foreground inline-flex items-center gap-1.5">
