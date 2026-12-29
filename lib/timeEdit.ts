@@ -3,6 +3,7 @@ const TIME_EDIT_SCHEMA_BASE_URL =
 const TIME_EDIT_SID = "3";
 const TIME_EDIT_COURSE_TYPE_ID = "219";
 const TIME_EDIT_NON_HISTORICAL_FILTER = "132.0";
+
 /**
  * The weeks each study period runs, matching how TimeEdit itself splits the
  * term: autumn period 1 keeps its exam week (36-44) and period 2 picks up at
@@ -18,6 +19,32 @@ const TIME_EDIT_PERIOD_WEEKS = {
     { startYearOffset: 0, startWeek: 45, endYearOffset: 1, endWeek: 2 },
   ],
 } as const;
+
+/**
+ * LiTH terms start on the Monday of the week containing January 19 / August 31.
+ * Anchor to calendar dates rather than fixed ISO week numbers: years following
+ * an ISO week 53 (such as 2027) otherwise lose their first teaching week.
+ * Preserve the study-period lengths relative to the 2026 calendar.
+ */
+const getPeriodWeeks = (semester: "HT" | "VT", year: number) => {
+  const anchor = new Date(Date.UTC(year, semester === "VT" ? 0 : 7,
+    semester === "VT" ? 19 : 31));
+  const monday = new Date(anchor);
+  monday.setUTCDate(anchor.getUTCDate() - ((anchor.getUTCDay() || 7) - 1));
+  const firstMonday = isoWeekDate(year, 1, 1);
+  const startWeek = 1 + Math.round((monday.getTime() - firstMonday.getTime()) / 604800000);
+  const shift = startWeek - TIME_EDIT_PERIOD_WEEKS[semester][0].startWeek;
+  const nextSpring = new Date(Date.UTC(year + 1, 0, 19));
+  const nextSpringMonday = new Date(nextSpring);
+  nextSpringMonday.setUTCDate(19 - ((nextSpring.getUTCDay() || 7) - 1));
+  const autumnEndWeek = Math.round((nextSpringMonday.getTime() - isoWeekDate(year + 1, 1, 1).getTime()) / 604800000);
+  return TIME_EDIT_PERIOD_WEEKS[semester].map((period) => ({
+    ...period,
+    startWeek: period.startWeek + shift,
+    // Autumn ends on the Sunday before the next spring term.
+    endWeek: period.endYearOffset === 0 ? period.endWeek + shift : autumnEndWeek,
+  }));
+};
 
 const buildTimeEditCourseSearchUrl = (
   courseCode: string,
@@ -296,7 +323,7 @@ const getTimeEditPeriodRanges = (
   { semester, year }: TimeEditSemester,
   periods: number[],
 ) => {
-  const weeks = TIME_EDIT_PERIOD_WEEKS[semester];
+  const weeks = getPeriodWeeks(semester, year);
   const ranges = periods
     .map((period) => weeks[period - 1])
     .filter((week) => week !== undefined)
@@ -311,8 +338,7 @@ const getTimeEditPeriodRanges = (
 };
 
 export const getTimeEditSemesterRange = ({ semester, year }: TimeEditSemester) => {
-  const first = TIME_EDIT_PERIOD_WEEKS[semester][0];
-  const last = TIME_EDIT_PERIOD_WEEKS[semester][1];
+  const [first, last] = getPeriodWeeks(semester, year);
 
   return {
     start: formatIsoWeekDate(
