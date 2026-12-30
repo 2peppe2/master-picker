@@ -35,40 +35,42 @@ test.describe("dashboard", () => {
     expect(performance.now() - startedAt).toBeLessThan(500);
   });
 
-  test("opens and positions the current term in the schedule viewport", async ({
+  test("opens the current term and keeps the previous term visible", async ({
     page,
   }) => {
-    await page.goto(earlierDashboardUrl);
+    await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
+    await page.goto("/dashboard?program=6CMJU&year=2023&lang=en");
 
     const scheduleScroll = page.locator("[data-dashboard-schedule-scroll]");
     const currentSemester = page.locator('[data-current-semester="true"]');
 
     await expect(currentSemester).toBeVisible();
+    await expect(currentSemester).toHaveAttribute("data-semester-index", "7");
     await expect(
       currentSemester.locator('button[data-slot="collapsible-trigger"]'),
     ).toHaveAttribute("aria-expanded", "true", { timeout: 10_000 });
 
+    const previousSemester = page.locator('[data-semester-index="6"]');
+    await expect(
+      previousSemester.locator('button[data-slot="collapsible-trigger"]'),
+    ).toHaveAttribute("aria-expanded", "false");
     await expect
-      .poll(
-        async () =>
-          currentSemester.evaluate((semester) => {
-            const scrollContainer = semester.closest(
-              "[data-dashboard-schedule-scroll]",
-            );
-            const stickyHeader = scrollContainer?.querySelector(
-              "[data-dashboard-schedule-sticky-header]",
-            );
+      .poll(() =>
+        previousSemester.evaluate((semester) => {
+          const stickyHeader = semester
+            .closest("[data-dashboard-schedule-scroll]")
+            ?.querySelector("[data-dashboard-schedule-sticky-header]");
 
-            return Math.abs(
-              semester.getBoundingClientRect().top -
-                ((scrollContainer?.getBoundingClientRect().top ?? 0) +
-                  (stickyHeader?.getBoundingClientRect().height ?? 0) +
-                  16),
-            );
-          }),
-        { timeout: 10_000 },
+          return Math.abs(
+            semester.getBoundingClientRect().top -
+              ((stickyHeader?.getBoundingClientRect().bottom ?? 0) + 16),
+          );
+        }),
       )
       .toBeLessThanOrEqual(2);
+    await expect(previousSemester).toBeInViewport({ ratio: 1 });
+    await expect(currentSemester).toBeInViewport();
+
     await expect(scheduleScroll).toBeVisible();
 
     await scheduleScroll.evaluate((element) => {
