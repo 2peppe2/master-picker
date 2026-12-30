@@ -91,7 +91,11 @@ export const useCurrentTermPosition = (currentSemester: number) => {
       const stickyHeader = scrollContainer.querySelector<HTMLElement>(
         "[data-dashboard-schedule-sticky-header]",
       );
-      const semesterBounds = card.getBoundingClientRect();
+      const previousCard = card.previousElementSibling;
+      const scrollAnchor = previousCard?.matches("[data-semester-index]")
+        ? previousCard
+        : card;
+      const semesterBounds = scrollAnchor.getBoundingClientRect();
       const scrollContainerBounds = scrollContainer.getBoundingClientRect();
       const stickyHeaderHeight =
         stickyHeader?.getBoundingClientRect().height ?? 0;
