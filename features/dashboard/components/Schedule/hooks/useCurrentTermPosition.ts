@@ -111,7 +111,10 @@ export const useCurrentTermPosition = (currentSemester: number) => {
           scrollHeight: scrollContainer.scrollHeight,
           clientHeight: scrollContainer.clientHeight,
           targetScrollTop,
-        })
+        }) &&
+        card.getAnimations({ subtree: true }).some(
+          (animation) => animation.playState === "running",
+        )
       ) {
         retryPositioning();
         return;

@@ -39,7 +39,7 @@ const Schedule = () => {
   return (
     <>
       <DragSemesterAutoExpand />
-      <div className="flex flex-col gap-4 pb-40">
+      <div className="flex flex-col gap-4">
         {semesters.map((index) => (
           <SemesterView
             key={index}

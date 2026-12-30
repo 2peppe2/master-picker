@@ -57,14 +57,23 @@ test.describe("dashboard", () => {
     await expect
       .poll(() =>
         previousSemester.evaluate((semester) => {
-          const stickyHeader = semester
-            .closest("[data-dashboard-schedule-scroll]")
-            ?.querySelector("[data-dashboard-schedule-sticky-header]");
-
-          return Math.abs(
-            semester.getBoundingClientRect().top -
-              ((stickyHeader?.getBoundingClientRect().bottom ?? 0) + 16),
+          const scroller = semester.closest<HTMLElement>(
+            "[data-dashboard-schedule-scroll]",
+          )!;
+          const stickyHeader = scroller.querySelector(
+            "[data-dashboard-schedule-sticky-header]",
           );
+          const top =
+            stickyHeader?.getBoundingClientRect().bottom ??
+            scroller.getBoundingClientRect().top;
+          const desiredScroll =
+            scroller.scrollTop + semester.getBoundingClientRect().top - top - 16;
+          const reachableScroll = Math.min(
+            Math.max(0, desiredScroll),
+            scroller.scrollHeight - scroller.clientHeight,
+          );
+
+          return Math.abs(scroller.scrollTop - reachableScroll);
         }),
       )
       .toBeLessThanOrEqual(2);
@@ -72,6 +81,22 @@ test.describe("dashboard", () => {
     await expect(currentSemester).toBeInViewport();
 
     await expect(scheduleScroll).toBeVisible();
+
+    const scrollEnd = await scheduleScroll.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+      const lastSemester = element.querySelector("[data-semester-index]:last-child")!;
+      return {
+        scrollTop: element.scrollTop,
+        bottomGap:
+          element.getBoundingClientRect().bottom -
+          lastSemester.getBoundingClientRect().bottom,
+        pageOverflow: document.documentElement.scrollHeight - window.innerHeight,
+      };
+    });
+    expect(scrollEnd.pageOverflow).toBeLessThanOrEqual(1);
+    if (scrollEnd.scrollTop > 0) {
+      expect(scrollEnd.bottomGap).toBeLessThanOrEqual(33);
+    }
 
     await scheduleScroll.evaluate((element) => {
       element.scrollTop = 0;
